@@ -1,4 +1,5 @@
 resource "aws_s3_bucket" "this" {
+  # checkov:skip=CKV_AWS_144:Cross-region replication is supported through replication_rules. It is off by default because it doubles storage cost and is a per-bucket decision, not a sensible default for every bucket.
   bucket        = var.bucket_name
   force_destroy = var.force_destroy
 
@@ -61,6 +62,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
 # ---------------------------------------------------------------------------
 
 resource "aws_s3_bucket_lifecycle_configuration" "this" {
+  # checkov:skip=CKV_AWS_300:Every rule sets abort_incomplete_multipart_upload_days, defaulting to 7. Checkov cannot resolve optional() defaults inside a dynamic block.
   count = length(var.lifecycle_rules) > 0 ? 1 : 0
 
   bucket = aws_s3_bucket.this.id

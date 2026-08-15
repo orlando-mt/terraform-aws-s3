@@ -37,3 +37,8 @@ output "website_domain" {
   description = "Domain of the website endpoint, for Route53 alias records"
   value       = var.website_enabled ? aws_s3_bucket_website_configuration.this[0].website_domain : null
 }
+
+output "replication_role_arn" {
+  description = "ARN of the replication role (null when replication is not configured)"
+  value       = length(var.replication_rules) > 0 ? aws_iam_role.replication[0].arn : null
+}

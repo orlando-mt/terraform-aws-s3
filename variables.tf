@@ -37,7 +37,7 @@ variable "object_ownership" {
 # --- Versioning and encryption ---------------------------------------------
 
 variable "versioning_enabled" {
-  description = "Enable object versioning, which protects against overwrites and deletions"
+  description = "Enable object versioning, which protects against overwrites and deletions. Required for replication and Object Lock"
   type        = bool
   default     = true
 }
@@ -183,6 +183,48 @@ variable "policy_statements" {
     })), [])
   }))
   default = []
+}
+
+# --- Replication -----------------------------------------------------------
+
+variable "replication_rules" {
+  description = <<-EOT
+    Cross-region (or cross-account) replication rules. Requires versioning on
+    both source and destination buckets. Each entry supports:
+      - id (required) and enabled (optional, true)
+      - destination_bucket_arn (required)
+      - prefix (optional): replicate only this key prefix
+      - destination_storage_class (optional, STANDARD)
+      - destination_kms_key_arn (optional): key for the replica
+      - destination_account_id (optional): cross-account destination; sets
+        ownership override so the destination account owns the replicas
+      - replication_time_minutes (optional): enables S3 Replication Time
+        Control with this SLA, which is billed extra
+      - replicate_delete_markers (optional, false)
+  EOT
+  type = list(object({
+    id                        = string
+    destination_bucket_arn    = string
+    enabled                   = optional(bool, true)
+    prefix                    = optional(string)
+    destination_storage_class = optional(string, "STANDARD")
+    destination_kms_key_arn   = optional(string)
+    destination_account_id    = optional(string)
+    replication_time_minutes  = optional(number)
+    replicate_delete_markers  = optional(bool, false)
+  }))
+  default = []
+
+  validation {
+    condition     = alltrue([for r in var.replication_rules : startswith(r.destination_bucket_arn, "arn:")])
+    error_message = "destination_bucket_arn must be a full bucket ARN."
+  }
+}
+
+variable "replication_role_name" {
+  description = "Name of the replication IAM role (defaults to <bucket_name>-replication)"
+  type        = string
+  default     = null
 }
 
 # --- Notifications ---------------------------------------------------------

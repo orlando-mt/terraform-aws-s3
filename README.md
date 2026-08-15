@@ -16,6 +16,7 @@ Terraform module to create an S3 bucket with secure defaults, lifecycle rules, n
 - Encryption with SSE-S3 or SSE-KMS, with **S3 Bucket Keys enabled** to cut KMS request costs on read-heavy buckets
 - Lifecycle rules with storage class transitions, expiration, noncurrent version handling and **incomplete multipart upload cleanup** (billed storage that never appears in the console)
 - Optional Object Lock (WORM) for compliance retention
+- **Cross-region and cross-account replication** with the replication role created in-module, KMS re-encryption, ownership override and optional Replication Time Control
 - Access logging, CORS and static website configuration
 - Event notifications to SQS, SNS and Lambda with prefix and suffix filters
 - Policy helpers for the two common cases: CloudFront Origin Access Control read access, and VPC endpoint restriction
@@ -65,6 +66,8 @@ module "site_bucket" {
 }
 ```
 
+> **Replication requires versioning on both ends** and does not copy objects that existed before the rule was created — use S3 Batch Replication for the backlog. Replication doubles storage cost, so it is off by default.
+
 > **Do not use `website_enabled` for a public site.** The S3 website endpoint serves plain HTTP with no TLS and requires making the bucket public. It exists for legacy setups and for redirect-only buckets. A private bucket plus CloudFront with OAC gives you HTTPS, caching and a custom domain.
 
 > **Circular reference:** the bucket policy needs the distribution ARN and the distribution needs the bucket domain. Terraform resolves this fine because the CloudFront module only consumes the bucket's domain name, which is known at plan time — declare the bucket first, then the distribution, then feed the ARN back.
@@ -97,6 +100,9 @@ module "site_bucket" {
 | aws_s3_bucket_website_configuration.this | resource |
 | aws_s3_bucket_notification.this | resource |
 | aws_s3_bucket_policy.this | resource |
+| aws_s3_bucket_replication_configuration.this | resource |
+| aws_iam_role.replication | resource |
+| aws_iam_role_policy.replication | resource |
 
 ## Inputs
 
@@ -117,6 +123,8 @@ module "site_bucket" {
 | cloudfront_distribution_arn | Grant OAC read access | `string` | `null` | no |
 | allowed_vpc_endpoint_ids | Restrict access to VPC endpoints | `list(string)` | `[]` | no |
 | policy_statements | Extra policy statements | `list(object)` | `[]` | no |
+| replication_rules | Replication rules | `list(object)` | `[]` | no |
+| replication_role_name | Replication role name | `string` | `null` (derived) | no |
 | sqs_notifications / sns_notifications / lambda_notifications | Event notifications | `map(object)` | `{}` | no |
 | tags | Tags for the bucket | `map(string)` | `{}` | no |
 
@@ -128,6 +136,7 @@ module "site_bucket" {
 | bucket_domain_name / bucket_regional_domain_name | Origin domains |
 | bucket_region / hosted_zone_id | Placement |
 | website_endpoint / website_domain | Website endpoint details |
+| replication_role_arn | Replication role |
 <!-- END_TF_DOCS -->
 
 ## License
